@@ -120,9 +120,25 @@ def _member_scope(connection, actor_id: int, roles: list[str]) -> tuple[str, tup
 
 
 def _validate_kind(kind: str) -> str:
-    if kind not in _PERMISSIONS:
+    if not isinstance(kind, str) or kind not in _PERMISSIONS:
         raise ValueError("Unknown record type.")
     return _PERMISSIONS[kind]
+
+
+def _validate_fields(fields: dict) -> dict:
+    if not isinstance(fields, dict):
+        raise ValueError("Record fields must be an object.")
+    return fields
+
+
+def _text_value(value, field: str, *, optional: bool = False, strip: bool = True):
+    if value is None:
+        if optional:
+            return None
+        return ""
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be text.")
+    return value.strip() if strip else value
 
 
 def login(username: str, password: str) -> str:
@@ -335,15 +351,21 @@ def create_record(token: str, kind: str, fields: dict):
     connection = _connection()
     try:
         actor = _authorized(connection, token, f"{base}:create")
-        fields = fields or {}
+        fields = _validate_fields(fields)
         if kind == "members":
-            full_name = (fields.get("full_name") or "").strip()
-            membership_type = (fields.get("membership_type") or "").strip()
+            full_name = _text_value(fields.get("full_name"), "full_name")
+            membership_type = _text_value(fields.get("membership_type"), "membership_type")
+            contact_number = _text_value(
+                fields.get("contact_number"), "contact_number", optional=True, strip=False
+            )
+            health_notes = _text_value(
+                fields.get("health_notes"), "health_notes", optional=True, strip=False
+            )
             if not full_name or not membership_type:
                 raise ValueError("Name and membership type are required.")
             cursor = connection.execute(
                 "INSERT INTO members (full_name, contact_number, health_notes, membership_type) VALUES (?, ?, ?, ?)",
-                (full_name, encrypt(fields.get("contact_number") or None), encrypt(fields.get("health_notes") or None), membership_type),
+                (full_name, encrypt(contact_number or None), encrypt(health_notes or None), membership_type),
             )
         elif kind == "payments":
             try:
@@ -352,6 +374,8 @@ def create_record(token: str, kind: str, fields: dict):
             except (TypeError, ValueError, InvalidOperation) as exc:
                 raise ValueError("Payment member and amount are required.") from exc
             payment_kind = fields.get("kind")
+            if not isinstance(payment_kind, str):
+                raise ValueError("payment type must be text.")
             if not _member_exists(connection, member_id) or amount <= 0 or payment_kind not in {"payment", "refund"}:
                 raise ValueError("Enter a valid member, positive amount, and payment type.")
             status = "pending" if payment_kind == "refund" else "recorded"
@@ -364,12 +388,13 @@ def create_record(token: str, kind: str, fields: dict):
                 member_id = int(fields.get("member_id"))
             except (TypeError, ValueError) as exc:
                 raise ValueError("A valid member is required.") from exc
-            title = (fields.get("title") or "").strip()
+            title = _text_value(fields.get("title"), "title")
+            details = _text_value(fields.get("details"), "details")
             if not _member_exists(connection, member_id) or not title:
                 raise ValueError("Plan member and title are required.")
             cursor = connection.execute(
                 "INSERT INTO plans (member_id, owner_id, title, details) VALUES (?, ?, ?, ?)",
-                (member_id, actor["id"], title, (fields.get("details") or "").strip()),
+                (member_id, actor["id"], title, details),
             )
         connection.commit()
         record_id = int(cursor.lastrowid)
@@ -392,16 +417,17 @@ def update_record(token: str, kind: str, record_id: int, fields: dict):
     connection = _connection()
     try:
         actor = _authorized(connection, token, f"{base}:update")
-        fields = fields or {}
+        fields = _validate_fields(fields)
         if kind == "members":
             allowed = {"full_name", "contact_number", "health_notes", "membership_type"}
             values = {key: fields[key] for key in allowed if key in fields}
             if not values:
                 raise ValueError("No member changes were supplied.")
-            if "full_name" in values:
-                values["full_name"] = (values["full_name"] or "").strip()
-            if "membership_type" in values:
-                values["membership_type"] = (values["membership_type"] or "").strip()
+            for key, value in values.items():
+                if key in _SENSITIVE_MEMBER_FIELDS:
+                    values[key] = _text_value(value, key, optional=True, strip=False)
+                else:
+                    values[key] = _text_value(value, key)
             for key in _SENSITIVE_MEMBER_FIELDS & values.keys():
                 values[key] = encrypt(values[key] or None)
             if not connection.execute("SELECT 1 FROM members WHERE id = ?", (record_id,)).fetchone():
@@ -415,7 +441,11 @@ def update_record(token: str, kind: str, record_id: int, fields: dict):
             raise PermissionDenied("payment:update")
         else:
             _plan_for_update(connection, actor, record_id)
-            values = {key: (fields[key] or "").strip() for key in ("title", "details") if key in fields}
+            values = {
+                key: _text_value(fields[key], key)
+                for key in ("title", "details")
+                if key in fields
+            }
             if not values or ("title" in values and not values["title"]):
                 raise ValueError("Plan title is required.")
             assignments = ", ".join(f"{key} = ?" for key in values)
