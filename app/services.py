@@ -380,10 +380,9 @@ def create_record(token: str, kind: str, fields: dict):
 
 
 def _plan_for_update(connection, actor, record_id):
-    row = connection.execute("SELECT owner_id FROM plans WHERE id = ?", (record_id,)).fetchone()
-    if not row:
+    if not connection.execute("SELECT 1 FROM plans WHERE id = ?", (record_id,)).fetchone():
         raise ValueError("Plan not found.")
-    if row["owner_id"] != actor["id"] and not rbac.has_permission(connection, actor["id"], "plan:update_any"):
+    if not rbac.can_edit_plan(connection, actor["id"], record_id):
         _log(connection, actor["id"], "DENY", _record_id("plans", record_id), "FAIL")
         raise PermissionDenied("plan ownership")
 
@@ -455,13 +454,8 @@ def approve_refund(token: str, payment_id: int):
     connection = _connection()
     try:
         actor = _authorized(connection, token, "payment:approve_refund")
-        payment = connection.execute(
-            "SELECT id, kind, status, recorded_by FROM payments WHERE id = ?", (payment_id,)
-        ).fetchone()
-        if not payment or payment["kind"] != "refund" or payment["status"] != "pending":
-            raise ValueError("Only pending refunds can be approved.")
-        if payment["recorded_by"] == actor["id"]:
-            raise ValueError("A refund must be approved by someone else.")
+        if not rbac.can_approve_refund(connection, actor["id"], payment_id):
+            raise ValueError("Only a pending refund recorded by another user can be approved.")
         connection.execute("UPDATE payments SET status = 'approved' WHERE id = ?", (payment_id,))
         connection.commit()
         _log(connection, actor["id"], "APPROVE_REFUND", _record_id("payments", payment_id), "OK")

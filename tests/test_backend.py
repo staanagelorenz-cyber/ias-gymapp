@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 from cryptography.fernet import Fernet
 
-from app import db, services
+from app import db, rbac, services
 from app.errors import AuthError, PermissionDenied
 from data.seed_demo import DEMO_USERS, seed_demo
 
@@ -73,6 +73,39 @@ def test_member_scope_and_coach_plan_ownership(demo):
         direct.close()
     with pytest.raises(PermissionDenied):
         services.update_record(coach, "plans", other_plan, {"title": "IDOR attempt"})
+
+
+def test_rbac_identity_require_and_plan_read_scope(demo):
+    direct = db.connect()
+    try:
+        member_id = direct.execute(
+            "SELECT id FROM users WHERE username = 'member.dana'"
+        ).fetchone()["id"]
+        own_plan_id, other_plan_id = [
+            row["id"]
+            for row in direct.execute(
+                "SELECT id FROM plans ORDER BY id LIMIT 2"
+            ).fetchall()
+        ]
+
+        assert rbac.roles_for_user(direct, member_id) == ["Member"]
+        assert rbac.identity(direct, member_id) == {
+            "id": member_id,
+            "username": "member.dana",
+            "roles": ["Member"],
+        }
+        rbac.require(direct, member_id, "plan:read")
+        with pytest.raises(PermissionDenied, match="plan:update"):
+            rbac.require(direct, member_id, "plan:update")
+
+        assert rbac.can_read_plan(direct, member_id, own_plan_id)
+        assert not rbac.can_read_plan(direct, member_id, other_plan_id)
+        coach_id = direct.execute(
+            "SELECT id FROM users WHERE username = 'coach.cris'"
+        ).fetchone()["id"]
+        assert rbac.can_read_plan(direct, coach_id, other_plan_id)
+    finally:
+        direct.close()
 
 
 def test_refund_workflow_separation_of_duties(demo):

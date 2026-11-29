@@ -36,7 +36,15 @@
   do not give Member `member:read`; service tests follow those exact schema grants.
 - Backend and UI tests pass together: 17 passed.
 
+## RBAC integration follow-up
+
+- The pair's schema-backed `app/rbac.py` became the authoritative module after the branches were
+  merged. `services.py` now delegates plan ownership/editability to `can_edit_plan()` and refund
+  eligibility/separation of duties to `can_approve_refund()`.
+- The service layer still performs record existence checks and safe error handling, but no longer
+  duplicates those authorization rules.
+
 ## Next
 
-- Create focused Conventional Commits for the completed milestones, perform the final tracked-file,
-  secret, branch, and working-tree review, and report any remaining integration caveats.
+- Perform the final tracked-file, secret, branch, and working-tree review after the RBAC integration
+  commit.
