@@ -50,7 +50,7 @@
 - Perform the final tracked-file, secret, branch, and working-tree review after the RBAC integration
   commit.
 
-## Week 18, Entry 1 (written by: Gelorenz)
+## Week 17, Entry 1 (written by: Gelorenz)
 
 **Built:** On November 28, I created the `rbac` branch and added `app/rbac.py`. The initial
 implementation defined `PermissionDenied`, checked permissions through the users, user_roles,
@@ -72,7 +72,7 @@ must also be active and have permission for the requested action.
 
 **Next:** Test the separate read and edit rules against the roles and grants in `schema.sql`.
 
-## Week 18, Entry 2 (written by: Gelorenz)
+## Week 17, Entry 2 (written by: Gelorenz)
 
 **Built:** On November 28, I tested plan access for Members, Coaches, and Auditors and refined the
 rules based on the actual permission grants in `schema.sql`.
@@ -95,7 +95,7 @@ unless they have `plan:update_any`. A user who recorded a refund cannot approve 
 
 **Next:** Merge the RBAC implementation with the backend work and test the integration.
 
-## Week 18, Entry 3 (written by: Gelorenz)
+## Week 17, Entry 3 (written by: Gelorenz)
 
 **Built:** On November 29, I merged `main` into `rbac`. Both branches had added `app/rbac.py`, so
 Git reported an add/add conflict. The merge commit is `d881258`; the resolved module imports
