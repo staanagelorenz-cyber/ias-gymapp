@@ -1,12 +1,12 @@
 bcrypt>=4.1,<6
-cryptography>=42,<47
+cryptography>=50.0.0,<51
 PyJWT>=2.8,<3
 flet>=0.86.5
-pytest>=8,<9
+pytest>=9.0.3,<10
 
-##versions used
+## versions used
 bcrypt==5.0.0
-cryptography==46.0.7
+cryptography==50.0.0
 PyJWT==2.15.1
 flet==0.86.5
-pytest==8.4.2
+pytest==9.0.3
