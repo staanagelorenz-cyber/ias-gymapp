@@ -1,0 +1,5 @@
+bcrypt>=4.1,<6
+cryptography>=42,<47
+PyJWT>=2.8,<3
+flet>=0.24,<1
+pytest>=8,<9
