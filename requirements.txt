@@ -3,3 +3,10 @@ cryptography>=42,<47
 PyJWT>=2.8,<3
 flet>=0.86.5
 pytest>=8,<9
+
+##versions used
+bcrypt==5.0.0
+cryptography==46.0.7
+PyJWT==2.15.1
+flet==0.86.5
+pytest==8.4.2
