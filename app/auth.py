@@ -14,7 +14,24 @@ from app.errors import AuthError
 
 GENERIC_LOGIN_ERROR = "Invalid username or password."
 MIN_PASSWORD_LENGTH = 12
+MAX_BCRYPT_PASSWORD_BYTES = 72
 LOCKOUT_AFTER = 5
+
+# This is intentionally small and explicit for the prototype. Comparison is
+# case-insensitive, while the actual password remains case-sensitive.
+COMMON_PASSWORDS = frozenset(
+    {
+        "password1234",
+        "password12345",
+        "123456789012",
+        "qwerty123456",
+        "qwertyuiop12",
+        "letmein1234",
+        "welcome1234",
+        "admin123456",
+        "iloveyou1234",
+    }
+)
 
 
 def _now() -> datetime:
@@ -34,6 +51,12 @@ def _parse_timestamp(value: str | None) -> datetime | None:
 def validate_password(password: str) -> None:
     if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"Password must be {MIN_PASSWORD_LENGTH} characters or more.")
+    if len(password.encode("utf-8")) > MAX_BCRYPT_PASSWORD_BYTES:
+        raise ValueError(
+            f"Password must be {MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes or fewer for bcrypt."
+        )
+    if password.casefold() in COMMON_PASSWORDS:
+        raise ValueError("Password is too common. Choose a less predictable password.")
 
 
 def hash_password(password: str) -> str:

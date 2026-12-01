@@ -289,3 +289,25 @@ history intact rather than resetting or force-pushing over a teammate's work.
 actual Git state.
 
 **Next:** Complete the remaining IAS documents and scan reports before submission.
+
+## Week 18, Entry 12 (written by: Renz Angelo S. Priela)
+
+**Built:** On December 2, I completed the G1 password policy by adding a common-password
+blocklist and an explicit 72-byte UTF-8 limit before bcrypt hashing.
+
+**Problem:** The original `validate_password()` checked only the 12-character minimum. That met
+part of S2, but it did not satisfy the project requirement for blocking common passwords or
+protecting bcrypt's 72-byte input limit.
+
+**Fix:** I added case-insensitive blocklist checks, measured the encoded UTF-8 byte length rather
+than the Python character count, and added regression tests for a blocked password, a 73-byte
+password, and a valid 72-byte password.
+
+**Security decision:** Rejecting overlong passwords avoids bcrypt compatibility errors and makes the
+effective password policy explicit. The blocklist reduces predictable choices without logging or
+echoing the submitted password.
+
+**Learned:** A character-count rule is not enough for a byte-limited password algorithm, especially
+when users can enter multibyte Unicode characters. The full test suite now passes 46 tests.
+
+**Next:** Re-run the security scans and update the G1 gate-check evidence with the new test name.
