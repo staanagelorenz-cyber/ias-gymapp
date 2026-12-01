@@ -102,6 +102,13 @@ CREATE TABLE IF NOT EXISTS audit_log (
     entry_hash TEXT NOT NULL UNIQUE
 );
 
+CREATE TABLE IF NOT EXISTS audit_checkpoint (
+    id              INTEGER PRIMARY KEY CHECK (id = 1),
+    last_entry_id   INTEGER NOT NULL CHECK (last_entry_id >= 0),
+    last_entry_hash TEXT NOT NULL,
+    signature       TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_payments_member_id ON payments(member_id);
 CREATE INDEX IF NOT EXISTS idx_plans_member_id ON plans(member_id);
 CREATE INDEX IF NOT EXISTS idx_plans_owner_id ON plans(owner_id);
