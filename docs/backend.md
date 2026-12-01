@@ -5,10 +5,12 @@ checked-in schema idempotently. Every service operation authenticates a short-li
 queries the schema-backed RBAC tables through `app.rbac`. The UI only uses `can()` to decide what
 to display; service authorization is the security boundary.
 
-Passwords are bcrypt hashes. JWTs contain only the user ID (`sub`) plus standard time/session
-claims. The user is loaded again for every protected operation, so deactivation invalidates
-existing tokens. `FERNET_KEY` encrypts member contact numbers and health notes. `AUDIT_KEY` signs a
-canonical, append-only HMAC chain; `verify_audit()` checks both each entry and its predecessor.
+Passwords are bcrypt hashes. New and reset passwords must be at least 12 characters, must not match
+the common-password blocklist, and must be no more than 72 UTF-8 bytes because bcrypt has that input
+limit. JWTs contain only the user ID (`sub`) plus standard time/session claims. The user is loaded
+again for every protected operation, so deactivation invalidates existing tokens. `FERNET_KEY`
+encrypts member contact numbers and health notes. `AUDIT_KEY` signs a canonical, append-only HMAC
+chain; `verify_audit()` checks both each entry and its predecessor.
 
 ## Local configuration
 

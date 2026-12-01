@@ -8,6 +8,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 from app import db, rbac, services
+from app.auth import hash_password, validate_password
 from app.errors import AuthError, PermissionDenied
 from data.seed_demo import DEMO_USERS, seed_demo
 
@@ -32,6 +33,14 @@ def test_login_lockout_and_generic_failures(demo):
         services.login("brute.test", "BruteForcePassword!2026")
     with pytest.raises(AuthError, match="^Invalid username or password\\.$"):
         services.login("does-not-exist", "wrong-password")
+
+
+def test_password_policy_blocks_common_passwords_and_bcrypt_overflow():
+    with pytest.raises(ValueError, match="too common"):
+        validate_password("Password1234")
+    with pytest.raises(ValueError, match="72 UTF-8 bytes"):
+        validate_password("a" * 73)
+    assert hash_password("a" * 72)
 
 
 def test_jwt_and_deactivation_invalidate_session(demo):
