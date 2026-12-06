@@ -26,6 +26,14 @@ from app.errors import PermissionDenied
 
 _PERMISSIONS = {"members": "member", "payments": "payment", "plans": "plan"}
 _SENSITIVE_MEMBER_FIELDS = {"contact_number", "health_notes"}
+_MAX_TEXT_LENGTHS = {
+    "full_name": 120,
+    "contact_number": 32,
+    "health_notes": 2000,
+    "membership_type": 40,
+    "title": 120,
+    "details": 4000,
+}
 
 
 def _connection():
@@ -138,7 +146,30 @@ def _text_value(value, field: str, *, optional: bool = False, strip: bool = True
         return ""
     if not isinstance(value, str):
         raise ValueError(f"{field} must be text.")
-    return value.strip() if strip else value
+    value = value.strip() if strip else value
+    max_length = _MAX_TEXT_LENGTHS.get(field, 4000)
+    if len(value) > max_length:
+        raise ValueError(f"{field} must be at most {max_length} characters.")
+    return value
+
+
+def _record_id_value(record_id) -> int:
+    if isinstance(record_id, bool):
+        raise ValueError("Record ID must be an integer.")
+    try:
+        return int(record_id)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Record ID must be an integer.") from exc
+
+
+def _amount_value(value) -> float:
+    try:
+        amount = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise ValueError("Amount must be a positive number.") from exc
+    if not amount.is_finite() or amount <= 0 or amount > Decimal("999999999.99"):
+        raise ValueError("Amount must be a positive number below one billion.")
+    return float(amount)
 
 
 def login(username: str, password: str) -> str:
@@ -147,6 +178,9 @@ def login(username: str, password: str) -> str:
     username = (username or "").strip() if isinstance(username, str) else ""
     connection = _connection()
     try:
+        if len(username) > 80 or not isinstance(password, str) or len(password) > 4096:
+            _log(connection, None, "LOGIN", username[:80], "FAIL")
+            raise AuthError(GENERIC_LOGIN_ERROR)
         try:
             token = authenticate_login(connection, username, password)
         except AuthError:
@@ -219,6 +253,8 @@ def create_user(token: str, username: str, password: str, role: str):
     connection = _connection()
     try:
         actor = _authorized(connection, token, "user:manage")
+        if not isinstance(role, str):
+            raise ValueError("Choose a valid role.")
         username = (username or "").strip()
         if not username or len(username) > 80:
             raise ValueError("Username is required and must be at most 80 characters.")
@@ -371,18 +407,19 @@ def create_record(token: str, kind: str, fields: dict):
         elif kind == "payments":
             try:
                 member_id = int(fields.get("member_id"))
-                amount = Decimal(str(fields.get("amount")))
+                amount = _amount_value(fields.get("amount"))
             except (TypeError, ValueError, InvalidOperation) as exc:
                 raise ValueError("Payment member and amount are required.") from exc
             payment_kind = fields.get("kind")
             if not isinstance(payment_kind, str):
                 raise ValueError("payment type must be text.")
-            if not _member_exists(connection, member_id) or amount <= 0 or payment_kind not in {"payment", "refund"}:
+            payment_kind = _text_value(payment_kind, "kind")
+            if not _member_exists(connection, member_id) or payment_kind not in {"payment", "refund"}:
                 raise ValueError("Enter a valid member, positive amount, and payment type.")
             status = "pending" if payment_kind == "refund" else "recorded"
             cursor = connection.execute(
                 "INSERT INTO payments (member_id, amount, kind, recorded_by, status) VALUES (?, ?, ?, ?, ?)",
-                (member_id, float(amount), payment_kind, actor["id"], status),
+                (member_id, amount, payment_kind, actor["id"], status),
             )
         else:
             try:
@@ -414,6 +451,7 @@ def _plan_for_update(connection, actor, record_id):
 
 def update_record(token: str, kind: str, record_id: int, fields: dict):
     base = _validate_kind(kind)
+    record_id = _record_id_value(record_id)
     connection = _connection()
     try:
         actor = _authorized(connection, token, f"{base}:update")
@@ -462,6 +500,7 @@ def update_record(token: str, kind: str, record_id: int, fields: dict):
 
 def delete_record(token: str, kind: str, record_id: int):
     base = _validate_kind(kind)
+    record_id = _record_id_value(record_id)
     connection = _connection()
     try:
         actor = _authorized(connection, token, f"{base}:delete")
@@ -482,6 +521,7 @@ def delete_record(token: str, kind: str, record_id: int):
 
 
 def approve_refund(token: str, payment_id: int):
+    payment_id = _record_id_value(payment_id)
     connection = _connection()
     try:
         actor = _authorized(connection, token, "payment:approve_refund")
