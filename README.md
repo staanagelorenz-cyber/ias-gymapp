@@ -26,8 +26,8 @@ AWXCEND Gym Access is a desktop app for running a gym: it manages members, payme
 
 | Role | What they can do |
 |---|---|
-| **Administrator** | Create and deactivate users, assign roles, view members, approve refunds |
-| **Front Desk** | Create, view and update members; record and view payments |
+| **Administrator** | Create and deactivate users, assign roles, view members and payments, approve refunds |
+| **Front Desk** | Create, view and update members; record and view payments; correct or withdraw their own pending refunds |
 | **Coach** | View members including health notes; create and manage their own workout plans |
 | **Member** | View their own plan and payments |
 | **Auditor** | Read-only view of members, payments, plans and the audit log |
@@ -70,7 +70,7 @@ py -m data.seed_demo
 py -m app.main
 ```
 
-New keys cannot decrypt data created with old keys. If you change the keys, delete `data\gymapp.db` and run the seed again.
+The seed command asks for a password for the fictional demo accounts. For unattended local setup, set `GYMAPP_DEMO_PASSWORD` temporarily in the process environment before running it. Do not commit or print that value. New keys cannot decrypt data created with old keys; preserve the keys used with a database backup.
 
 To preview the interface with in-memory fake services instead of the real backend:
 
@@ -80,7 +80,7 @@ py -m tests.preview
 
 ## Demo accounts
 
-These accounts are created by `data/seed_demo.py` for local testing only. Their passwords are in that file and are not repeated here.
+These accounts are created by `data/seed_demo.py` for local testing only. The seed command asks for their shared password; no usable demo password is stored in application source.
 
 | Username | Role |
 |---|---|
@@ -116,18 +116,18 @@ The security and authorization reports and supporting evidence are in:
 - [Business impact and recovery](docs/bia_and_recovery.md)
 - [Development log](docs/dev_log.md)
 - [Contribution and AI statement](docs/contribution_and_ai_statement.md)
+- [Final requirements audit](docs/final_requirements_audit.md)
 
 ## Known limitations
 
 - No TLS. It is a local desktop app and must not be exposed to a network without a security review.
-- No global or IP-based login rate limit. Only per-account lockout exists (PT02, accepted).
-- No maximum length on text fields (PT10, accepted).
+- Known accounts have per-account lockout. Password spraying across many usernames remains possible (PT02).
 - The audit checkpoint is stored in the same database as the log, so a stolen `AUDIT_KEY` or an older full copy of the database would bypass tamper detection (PT09).
 - The SQLite file is not encrypted at rest. Only contact numbers and health notes are.
 - Logout revocations are kept in memory and are lost when the app restarts.
-- Demo account passwords are hard-coded in the seed script and are for development only.
 - The app does not show a privacy notice or record consent.
 - Member deletion is not available in the app. Clearing a leaving member's personal details is done manually.
+- The peer penetration test evidence and recorded demo link still need to be supplied by the team.
 
 See [`docs/threat_model_and_risks.md`](docs/threat_model_and_risks.md) for the full risk register.
 
