@@ -8,7 +8,7 @@ The schema and role-permission mappings live in `data/schema.sql`, RBAC enforcem
 
 ## Roles and permission matrix
 
-There are 5 roles and 16 permissions defined. A checkmark means that role is granted that permission.
+There are 5 roles and 18 permissions defined. A checkmark means that role is granted that permission.
 
 | Permission | Administrator | Front Desk | Coach | Member | Auditor |
 |---|:---:|:---:|:---:|:---:|:---:|
@@ -20,7 +20,9 @@ There are 5 roles and 16 permissions defined. A checkmark means that role is gra
 | `member:delete` |  |  |  |  |  |
 | `member:read_sensitive` |  |  | ✓ |  |  |
 | `payment:create` |  | ✓ |  |  |  |
-| `payment:read` |  | ✓ |  | ✓ | ✓ |
+| `payment:read` | ✓ | ✓ |  | ✓ | ✓ |
+| `payment:update` |  | ✓ |  |  |  |
+| `payment:delete` |  | ✓ |  |  |  |
 | `payment:approve_refund` | ✓ |  |  |  |  |
 | `plan:create` |  |  | ✓ |  |  |
 | `plan:read` |  |  | ✓ | ✓ | ✓ |
@@ -29,7 +31,7 @@ There are 5 roles and 16 permissions defined. A checkmark means that role is gra
 | `plan:delete` |  |  | ✓ |  |  |
 | `audit:read` |  |  |  |  | ✓ |
 
-Blank cells are intentional. For example, the Administrator doesn't have permission to record payments, read the audit log (it has no `audit:read`), delete members, or edit plans. You can't guess permissions from a role's name—always check the matrix and test against it.
+Blank cells are intentional. For example, the Administrator can view payments to approve pending refunds, but cannot record payments, read the audit log, delete members, or edit plans. You can't guess permissions from a role's name—always check the matrix and test against it.
 
 ## Requirements, CIA, and OWASP mapping
 
@@ -72,8 +74,8 @@ This section shows what each role gets, why those permissions fit the workflow, 
 
 | Role | Has | Why | Deliberately lacks |
 | --- | --- | --- | --- |
-| Administrator | `user:manage`, `role:assign`, `member:read`, `payment:approve_refund` | Handles user accounts and approves refunds | Can't create payments, so it can't record and approve its own refund. Can't read the audit log, so the person managing accounts doesn't review their own trail. No health notes. |
-| Front Desk | `member:create`, `member:read`, `member:update`, `payment:create`, `payment:read` | Covers day-to-day sign-ups and taking payments | No health notes, no refund approval, no plans, and no account management. |
+| Administrator | `user:manage`, `role:assign`, `member:read`, `payment:read`, `payment:approve_refund` | Handles user accounts and views pending refunds before approving them | Can't create payments, so it can't record and approve its own refund. Can't read the audit log, so the person managing accounts doesn't review their own trail. No health notes. |
+| Front Desk | `member:create`, `member:read`, `member:update`, `payment:create`, `payment:read`, `payment:update`, `payment:delete` | Covers sign-ups and payments; may correct or withdraw only their own pending refunds | No health notes, no refund approval, no plans, and no account management. |
 | Coach | `member:read`, `member:read_sensitive`, `plan:create`, `plan:read`, `plan:update`, `plan:delete` | Needs health notes to build safe workouts and manages plans | No payments. Can only update their own plans via ownership checks. |
 | Member | `plan:read`, `payment:read` | Lets members view their own plan and payment history | Everything else. Scoped strictly to rows where `members.user_id` matches the member. |
 | Auditor | `member:read`, `payment:read`, `plan:read`, `audit:read` | Provides independent read-only review | No write permissions anywhere. |
@@ -102,7 +104,9 @@ Two permissions are left unassigned to any role on purpose:
 
 ## Authentication and sensitive data
 
-Passwords are hashed with bcrypt and enforced by validation rules requiring at least 12 characters, no more than 72 UTF-8 bytes (bcrypt's input limit), and rejection of passwords on the common-password blocklist. Login failures return generic error messages and get logged, and 5 failed attempts lock that account for 15 minutes. Because the app runs locally in Flet, there is no global or IP-based rate limiting for password spraying.
+Passwords are hashed with bcrypt and enforced by validation rules requiring at least 12 characters, no more than 72 UTF-8 bytes (bcrypt's input limit), and rejection of passwords on the common-password blocklist. Login failures return generic error messages and get logged, and 5 failed attempts lock that account for 15 minutes. Spraying one guess per known account remains possible; the local Flet app has no trustworthy client IP for source-based throttling.
+
+Text input limits are enforced in the service layer: names and plan titles 120 characters, contact numbers 32, membership types 40, health notes 2,000, and plan details 4,000. The browser-free desktop UI treats script markup as ordinary text.
 
 Sessions use HS256 JWTs with a 15-minute default expiry carrying the user ID and session timestamps, and each authenticated request re-checks that the account is still active. Token revocations on logout are kept in memory, meaning they reset if the app restarts.
 

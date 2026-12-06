@@ -88,7 +88,7 @@ Under the Data Privacy Act and NPC Circular 16-03, the NPC and the affected memb
 
 ## 10. Known gaps and accepted risks
 
-- No global or IP-based login limit (PT02) and no maximum text length (PT10). Both are accepted for a local desktop app.
+- Per-account lockout exists, but cross-account password spraying remains possible (PT02). Input length limits are enforced in the service layer (PT10).
 - The audit checkpoint is in the same database as the log (PT09, R07).
 - The database file is not encrypted at rest, so host access controls matter (R06).
 - Keys have no automated rotation or backup process (R09).
