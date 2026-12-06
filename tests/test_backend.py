@@ -10,7 +10,8 @@ from cryptography.fernet import Fernet
 from app import db, rbac, services
 from app.auth import hash_password, validate_password
 from app.errors import AuthError, PermissionDenied
-from data.seed_demo import DEMO_USERS, seed_demo
+from data.seed_demo import seed_demo
+from tests.demo_passwords import DEMO_PASSWORDS
 
 
 @pytest.fixture
@@ -19,8 +20,8 @@ def demo(tmp_path, monkeypatch):
     monkeypatch.setenv("AUDIT_KEY", "test-audit-key-that-is-not-committed")
     monkeypatch.setenv("FERNET_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("GYMAPP_DB_PATH", str(tmp_path / "gymapp.db"))
-    seed_demo()
-    return {username: password for username, password, _ in DEMO_USERS}
+    seed_demo(passwords=DEMO_PASSWORDS)
+    return DEMO_PASSWORDS
 
 
 def test_login_lockout_and_generic_failures(demo):
@@ -41,6 +42,13 @@ def test_password_policy_blocks_common_passwords_and_bcrypt_overflow():
     with pytest.raises(ValueError, match="72 UTF-8 bytes"):
         validate_password("a" * 73)
     assert hash_password("a" * 72)
+
+
+def test_demo_seed_requires_a_supplied_password(tmp_path, monkeypatch):
+    monkeypatch.delenv("GYMAPP_DEMO_PASSWORD", raising=False)
+    with pytest.raises(ValueError, match="GYMAPP_DEMO_PASSWORD"):
+        seed_demo(path=tmp_path / "unseeded.db")
+    assert not (tmp_path / "unseeded.db").exists()
 
 
 def test_jwt_and_deactivation_invalidate_session(demo):

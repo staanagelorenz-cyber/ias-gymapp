@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
+from getpass import getpass
 from pathlib import Path
 
 from app import audit, db
@@ -16,12 +17,12 @@ from app.crypto import encrypt
 
 
 DEMO_USERS = [
-    ("admin.ana", "AdminPassword!2026", "Administrator"),
-    ("desk.ben", "FrontDeskPassword!2026", "Front Desk"),
-    ("coach.cris", "CoachPassword!2026", "Coach"),
-    ("coach.faye", "CoachFayePassword!2026", "Coach"),
-    ("member.dana", "MemberPassword!2026", "Member"),
-    ("audit.eli", "AuditorPassword!2026", "Auditor"),
+    ("admin.ana", "Administrator"),
+    ("desk.ben", "Front Desk"),
+    ("coach.cris", "Coach"),
+    ("coach.faye", "Coach"),
+    ("member.dana", "Member"),
+    ("audit.eli", "Auditor"),
 ]
 
 
@@ -54,13 +55,21 @@ def _member(connection, user_id, full_name, contact, health, membership):
     return int(cursor.lastrowid)
 
 
-def seed_demo(path=None) -> dict[str, int]:
+def seed_demo(path=None, *, passwords: dict[str, str] | None = None) -> dict[str, int]:
     """Seed only missing demo rows and return the main IDs."""
+
+    if passwords is None:
+        password = os.getenv("GYMAPP_DEMO_PASSWORD")
+        if not password:
+            raise ValueError("Set GYMAPP_DEMO_PASSWORD or use the interactive seed command.")
+        passwords = {username: password for username, _ in DEMO_USERS}
+    if set(passwords) != {username for username, _ in DEMO_USERS}:
+        raise ValueError("A password is required for each fictional demo user.")
 
     connection = db.connect(path)
     try:
         db.initialize(connection)
-        users = {username: _user(connection, username, password, role) for username, password, role in DEMO_USERS}
+        users = {username: _user(connection, username, passwords[username], role) for username, role in DEMO_USERS}
         dana = _member(connection, users["member.dana"], "Dana Reyes", "09171234567", "Asthma noted", "Monthly")
         alex = _member(connection, None, "Alex Santos", "09179876543", "No known conditions", "Quarterly")
         bea = _member(connection, None, "Bea Cruz", "09175551234", "Knee sensitivity", "Annual")
@@ -100,6 +109,11 @@ def main() -> int:
     if not all(os.getenv(name) for name in ("JWT_SECRET", "AUDIT_KEY", "FERNET_KEY")):
         print("Set JWT_SECRET, AUDIT_KEY, and FERNET_KEY before seeding.", file=sys.stderr)
         return 2
+    if not os.getenv("GYMAPP_DEMO_PASSWORD"):
+        if not sys.stdin.isatty():
+            print("Set GYMAPP_DEMO_PASSWORD for non-interactive seeding.", file=sys.stderr)
+            return 2
+        os.environ["GYMAPP_DEMO_PASSWORD"] = getpass("Password for fictional demo accounts: ")
     print(seed_demo())
     return 0
 

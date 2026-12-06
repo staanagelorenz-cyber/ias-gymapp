@@ -12,6 +12,7 @@ from cryptography.fernet import Fernet
 from app import audit, db, services
 from app.errors import AuthError, PermissionDenied
 from data.seed_demo import seed_demo
+from tests.demo_passwords import DEMO_PASSWORDS
 
 
 @pytest.fixture
@@ -20,7 +21,7 @@ def connection(tmp_path, monkeypatch):
     monkeypatch.setenv("AUDIT_KEY", "test-audit-key-that-is-not-committed")
     monkeypatch.setenv("FERNET_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("GYMAPP_DB_PATH", str(tmp_path / "gymapp.db"))
-    seed_demo()
+    seed_demo(passwords=DEMO_PASSWORDS)
     connection = db.connect()
     try:
         yield connection
