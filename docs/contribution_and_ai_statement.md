@@ -106,4 +106,10 @@ What AI did not produce: the test results, the bandit and pip-audit outputs and 
 
 ### Renz Angelo S. Priela
 
-TODO: Renz to declare his own AI use before submission (tools used and what for), or state that he used none.
+I used two AI tools. I am responsible for the code and content I submit.
+
+| Tool | What it did | Where |
+|---|---|---|
+| **ChatGPT** | Explained token handling, record ownership, separation of duties, the HMAC audit chain, and encryption so I could understand the security concepts and decisions used in the backend. | Backend design and implementation discussions |
+| **Codex** | Reviewed backend code I had written, pointed out possible weaknesses, explained why they mattered, and suggested fixes for me to consider and apply. I reviewed and tested the resulting changes. | Backend code review and security fixes |
+| **Codex** | Helped generate the fictional demo seed-data implementation for test users and gym records. I reviewed the data and seeding behavior to keep it fictional and repeatable. | `data/seed_demo.py` |
