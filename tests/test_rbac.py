@@ -49,23 +49,102 @@ def _pending_refund(connection, recorded_by: int) -> int:
 
 
 MATRIX = [
+    # Administrator
     ("admin.ana", "user:manage", True),
+    ("admin.ana", "role:assign", True),
+    ("admin.ana", "member:create", False),
+    ("admin.ana", "member:read", True),
+    ("admin.ana", "member:update", False),
+    ("admin.ana", "member:delete", False),
+    ("admin.ana", "member:read_sensitive", False),
+    ("admin.ana", "payment:create", False),
+    ("admin.ana", "payment:read", False),
+    ("admin.ana", "payment:approve_refund", True),
+    ("admin.ana", "plan:create", False),
     ("admin.ana", "plan:read", False),
+    ("admin.ana", "plan:update", False),
+    ("admin.ana", "plan:update_any", False),
+    ("admin.ana", "plan:delete", False),
+    ("admin.ana", "audit:read", False),
+    # Front Desk
+    ("desk.ben", "user:manage", False),
+    ("desk.ben", "role:assign", False),
+    ("desk.ben", "member:create", True),
+    ("desk.ben", "member:read", True),
+    ("desk.ben", "member:update", True),
+    ("desk.ben", "member:delete", False),
+    ("desk.ben", "member:read_sensitive", False),
+    ("desk.ben", "payment:create", True),
     ("desk.ben", "payment:read", True),
+    ("desk.ben", "payment:approve_refund", False),
+    ("desk.ben", "plan:create", False),
     ("desk.ben", "plan:read", False),
+    ("desk.ben", "plan:update", False),
+    ("desk.ben", "plan:update_any", False),
+    ("desk.ben", "plan:delete", False),
+    ("desk.ben", "audit:read", False),
+    # Coach
+    ("coach.cris", "user:manage", False),
+    ("coach.cris", "role:assign", False),
+    ("coach.cris", "member:create", False),
+    ("coach.cris", "member:read", True),
+    ("coach.cris", "member:update", False),
+    ("coach.cris", "member:delete", False),
+    ("coach.cris", "member:read_sensitive", True),
+    ("coach.cris", "payment:create", False),
+    ("coach.cris", "payment:read", False),
+    ("coach.cris", "payment:approve_refund", False),
+    ("coach.cris", "plan:create", True),
+    ("coach.cris", "plan:read", True),
     ("coach.cris", "plan:update", True),
     ("coach.cris", "plan:update_any", False),
+    ("coach.cris", "plan:delete", True),
+    ("coach.cris", "audit:read", False),
+    # Member
+    ("member.dana", "user:manage", False),
+    ("member.dana", "role:assign", False),
+    ("member.dana", "member:create", False),
+    ("member.dana", "member:read", False),
+    ("member.dana", "member:update", False),
+    ("member.dana", "member:delete", False),
+    ("member.dana", "member:read_sensitive", False),
+    ("member.dana", "payment:create", False),
+    ("member.dana", "payment:read", True),
+    ("member.dana", "payment:approve_refund", False),
+    ("member.dana", "plan:create", False),
     ("member.dana", "plan:read", True),
-    ("member.dana", "no:such:permission", False),
+    ("member.dana", "plan:update", False),
+    ("member.dana", "plan:update_any", False),
+    ("member.dana", "plan:delete", False),
+    ("member.dana", "audit:read", False),
+    # Auditor
+    ("audit.eli", "user:manage", False),
+    ("audit.eli", "role:assign", False),
+    ("audit.eli", "member:create", False),
+    ("audit.eli", "member:read", True),
+    ("audit.eli", "member:update", False),
+    ("audit.eli", "member:delete", False),
+    ("audit.eli", "member:read_sensitive", False),
+    ("audit.eli", "payment:create", False),
+    ("audit.eli", "payment:read", True),
+    ("audit.eli", "payment:approve_refund", False),
+    ("audit.eli", "plan:create", False),
     ("audit.eli", "plan:read", True),
-    (None, "plan:read", False),
+    ("audit.eli", "plan:update", False),
+    ("audit.eli", "plan:update_any", False),
+    ("audit.eli", "plan:delete", False),
+    ("audit.eli", "audit:read", True),
 ]
 
 
 @pytest.mark.parametrize("username, permission, expected", MATRIX)
 def test_permission_matrix(connection, username, permission, expected):
-    user_id = _user_id(connection, username) if username else 999
+    user_id = _user_id(connection, username)
     assert rbac.has_permission(connection, user_id, permission) is expected
+
+
+def test_unknown_user_has_no_permissions(connection):
+    assert rbac.has_permission(connection, 999, "plan:read") is False
 
 
 def test_deactivated_user_loses_all_permissions(connection):
