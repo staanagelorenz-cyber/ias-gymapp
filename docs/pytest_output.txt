@@ -1,3 +1,9 @@
-........................................................................ [ 57%]
-......................................................                   [100%]
-126 passed in 346.31s (0:05:46)
+Command: .venv/bin/python -m pytest -q
+Run date: 2026-12-07 (Asia/Manila)
+Result: [100%]
+142 passed in 189.89s (0:03:09)
+
+Fresh temporary environment with exact requirements.txt pins:
+Command: /tmp/ias-pinned.fzhl6B/bin/python -m pytest -q
+Result: [100%]
+142 passed in 200.60s (0:03:20)
