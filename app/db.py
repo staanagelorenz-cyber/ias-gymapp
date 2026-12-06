@@ -48,6 +48,12 @@ def initialize(connection: sqlite3.Connection | None = None, path=None) -> sqlit
     connection = connection or connect(path)
     with SCHEMA_PATH.open("r", encoding="utf-8") as schema_file:
         connection.executescript(schema_file.read())
+    # A missing checkpoint on an existing log is evidence of tampering.
+    if not connection.execute("SELECT 1 FROM audit_checkpoint WHERE id = 1").fetchone():
+        if not connection.execute("SELECT 1 FROM audit_log LIMIT 1").fetchone():
+            from app.audit import GENESIS, _write_checkpoint
+
+            _write_checkpoint(connection, 0, GENESIS)
     if owns_connection:
         return connection
     return connection

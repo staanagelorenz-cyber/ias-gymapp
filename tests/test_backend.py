@@ -162,6 +162,7 @@ def test_audit_tampering_and_missing_entry_detection(demo):
 
 
 def test_sqlite_rows_foreign_keys_and_online_backup(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUDIT_KEY", "test-audit-key-that-is-not-committed")
     source = tmp_path / "source.db"
     backup = tmp_path / "backup.db"
     monkeypatch.setenv("GYMAPP_DB_PATH", str(source))

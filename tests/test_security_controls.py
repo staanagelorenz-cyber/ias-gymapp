@@ -151,6 +151,27 @@ def test_audit_checkpoint_detects_tail_and_full_log_deletion(connection):
     assert audit.verify_chain(connection) == (False, 1)
 
 
+def test_audit_checkpoint_deletion_fails_closed(connection):
+    audit.log_event(connection, 1, "TEST", "first", "OK")
+    connection.execute("DELETE FROM audit_checkpoint")
+    assert audit.verify_chain(connection)[0] is False
+    with pytest.raises(RuntimeError, match="Audit chain integrity"):
+        audit.log_event(connection, 1, "TEST", "second", "OK")
+
+
+def test_failed_audit_write_rolls_back_business_change(connection):
+    token = services.login("desk.ben", "FrontDeskPassword!2026")
+    original = connection.execute(
+        "SELECT membership_type FROM members WHERE id = 1"
+    ).fetchone()[0]
+    connection.execute("DELETE FROM audit_checkpoint")
+    with pytest.raises(RuntimeError, match="Audit chain integrity"):
+        services.update_record(token, "members", 1, {"membership_type": "Annual"})
+    assert connection.execute(
+        "SELECT membership_type FROM members WHERE id = 1"
+    ).fetchone()[0] == original
+
+
 def test_cross_account_failures_do_not_block_valid_logins(connection):
     password = "AdminPassword!2026"
     services.login("admin.ana", password)

@@ -227,6 +227,7 @@ def create_user(token: str, username: str, password: str, role: str):
         if not role_row:
             raise ValueError("Choose a valid role.")
         try:
+            connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 "INSERT INTO users (username, password_hash) VALUES (?, ?)",
                 (username, hash_password(password)),
@@ -237,7 +238,6 @@ def create_user(token: str, username: str, password: str, role: str):
         connection.execute(
             "INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)", (user_id, role_row["id"])
         )
-        connection.commit()
         _log(connection, actor["id"], "CREATE_USER", f"user:{user_id}", "OK")
         return user_id
     finally:
@@ -254,8 +254,8 @@ def set_user_active(token: str, user_id: int, active: bool, confirm_password: st
             raise ValueError("User not found.")
         if not active and target["active"] and _has_role(connection, user_id, "Administrator") and _admin_count(connection) <= 1:
             raise ValueError("The last Administrator cannot be deactivated.")
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute("UPDATE users SET active = ? WHERE id = ?", (int(bool(active)), user_id))
-        connection.commit()
         _log(connection, actor["id"], "ACTIVATE" if active else "DEACTIVATE", f"user:{user_id}", "OK")
     finally:
         connection.close()
@@ -275,13 +275,13 @@ def set_user_role(token: str, user_id: int, role: str, grant: bool, confirm_pass
         has = connection.execute(
             "SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ?", (user_id, role_row["id"])
         ).fetchone()
+        connection.execute("BEGIN IMMEDIATE")
         if grant and not has:
             connection.execute("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)", (user_id, role_row["id"]))
         elif not grant and has:
             if role == "Administrator" and _admin_count(connection) <= 1:
                 raise ValueError("The last Administrator role cannot be removed.")
             connection.execute("DELETE FROM user_roles WHERE user_id = ? AND role_id = ?", (user_id, role_row["id"]))
-        connection.commit()
         _log(connection, actor["id"], "GRANT" if grant else "REVOKE", f"user:{user_id}:{role}", "OK")
     finally:
         connection.close()
@@ -295,11 +295,11 @@ def reset_password(token: str, user_id: int, new_password: str, confirm_password
         if not connection.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone():
             raise ValueError("User not found.")
         validate_password(new_password)
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             "UPDATE users SET password_hash = ?, failed = 0, locked_until = NULL WHERE id = ?",
             (hash_password(new_password), user_id),
         )
-        connection.commit()
         _log(connection, actor["id"], "RESET_PASSWORD", f"user:{user_id}", "OK")
     finally:
         connection.close()
@@ -352,6 +352,7 @@ def create_record(token: str, kind: str, fields: dict):
     try:
         actor = _authorized(connection, token, f"{base}:create")
         fields = _validate_fields(fields)
+        connection.execute("BEGIN IMMEDIATE")
         if kind == "members":
             full_name = _text_value(fields.get("full_name"), "full_name")
             membership_type = _text_value(fields.get("membership_type"), "membership_type")
@@ -396,7 +397,6 @@ def create_record(token: str, kind: str, fields: dict):
                 "INSERT INTO plans (member_id, owner_id, title, details) VALUES (?, ?, ?, ?)",
                 (member_id, actor["id"], title, details),
             )
-        connection.commit()
         record_id = int(cursor.lastrowid)
         _log(connection, actor["id"], "CREATE", _record_id(kind, record_id), "OK")
         return record_id
@@ -433,6 +433,7 @@ def update_record(token: str, kind: str, record_id: int, fields: dict):
             if not connection.execute("SELECT 1 FROM members WHERE id = ?", (record_id,)).fetchone():
                 raise ValueError("Member not found.")
             assignments = ", ".join(f"{key} = ?" for key in values)
+            connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 f"UPDATE members SET {assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 (*values.values(), record_id),
@@ -449,11 +450,11 @@ def update_record(token: str, kind: str, record_id: int, fields: dict):
             if not values or ("title" in values and not values["title"]):
                 raise ValueError("Plan title is required.")
             assignments = ", ".join(f"{key} = ?" for key in values)
+            connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 f"UPDATE plans SET {assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 (*values.values(), record_id),
             )
-        connection.commit()
         _log(connection, actor["id"], "UPDATE", _record_id(kind, record_id), "OK")
     finally:
         connection.close()
@@ -471,10 +472,10 @@ def delete_record(token: str, kind: str, record_id: int):
                 raise ValueError("Member not found.")
             if connection.execute("SELECT 1 FROM payments WHERE member_id = ?", (record_id,)).fetchone():
                 raise ValueError("A member with payment history cannot be deleted.")
+        connection.execute("BEGIN IMMEDIATE")
         cursor = connection.execute(f"DELETE FROM {kind} WHERE id = ?", (record_id,))
         if cursor.rowcount == 0:
             raise ValueError("Record not found.")
-        connection.commit()
         _log(connection, actor["id"], "DELETE", _record_id(kind, record_id), "OK")
     finally:
         connection.close()
@@ -486,8 +487,8 @@ def approve_refund(token: str, payment_id: int):
         actor = _authorized(connection, token, "payment:approve_refund")
         if not rbac.can_approve_refund(connection, actor["id"], payment_id):
             raise ValueError("Only a pending refund recorded by another user can be approved.")
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute("UPDATE payments SET status = 'approved' WHERE id = ?", (payment_id,))
-        connection.commit()
         _log(connection, actor["id"], "APPROVE_REFUND", _record_id("payments", payment_id), "OK")
     finally:
         connection.close()
