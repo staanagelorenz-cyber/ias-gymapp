@@ -35,13 +35,15 @@ class PermissionDenied(Exception):
 
 # A rough copy of the draft matrix, only so the preview hides and refuses the right things.
 _PREVIEW_ROLES = {
-    "Administrator": {"user:manage", "role:assign", "member:read", "payment:read", "plan:read"},
+    "Administrator": {"user:manage", "role:assign", "member:read", "payment:read", "payment:approve_refund"},
     "Front Desk": {
         "member:create",
         "member:read",
         "member:update",
         "payment:create",
         "payment:read",
+        "payment:update",
+        "payment:delete",
     },
     "Coach": {
         "member:read",

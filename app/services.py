@@ -362,11 +362,20 @@ def list_records(token: str, kind: str) -> list[dict]:
         if kind == "payments":
             clause, params = _member_scope(connection, actor["id"], roles)
             rows = connection.execute(
-                "SELECT p.id, p.member_id, p.amount, p.kind, p.status "
+                "SELECT p.id, p.member_id, p.amount, p.kind, p.status, p.recorded_by "
                 f"FROM payments p JOIN members m ON m.id = p.member_id WHERE 1=1{clause} ORDER BY p.id",
                 params,
             ).fetchall()
-            return [{**dict(row), "amount": f"{Decimal(str(row['amount'])):.2f}"} for row in rows]
+            return [
+                {
+                    "id": row["id"], "member_id": row["member_id"],
+                    "amount": f"{Decimal(str(row['amount'])):.2f}",
+                    "kind": row["kind"], "status": row["status"],
+                    "editable": row["recorded_by"] == actor["id"]
+                    and row["kind"] == "refund" and row["status"] == "pending",
+                }
+                for row in rows
+            ]
         clause, params = _member_scope(connection, actor["id"], roles)
         rows = connection.execute(
             "SELECT p.id, p.member_id, p.title, p.details "
@@ -477,7 +486,37 @@ def update_record(token: str, kind: str, record_id: int, fields: dict):
                 (*values.values(), record_id),
             )
         elif kind == "payments":
-            raise PermissionDenied("payment:update")
+            row = connection.execute(
+                "SELECT amount, kind, status, recorded_by FROM payments WHERE id = ?", (record_id,)
+            ).fetchone()
+            if not row:
+                raise ValueError("Payment not found.")
+            if row["recorded_by"] != actor["id"] or row["kind"] != "refund" or row["status"] != "pending":
+                _log(connection, actor["id"], "DENY", _record_id(kind, record_id), "FAIL")
+                raise PermissionDenied("Only your pending refunds can be changed.")
+            values = {}
+            if "amount" in fields:
+                values["amount"] = _amount_value(fields["amount"])
+            if "kind" in fields:
+                kind_value = _text_value(fields["kind"], "kind")
+                if kind_value not in {"payment", "refund"}:
+                    raise ValueError("Payment type must be payment or refund.")
+                values["kind"] = kind_value
+            if not values:
+                raise ValueError("No payment changes were supplied.")
+            new_kind = values.get("kind", row["kind"])
+            if new_kind != "refund":
+                raise ValueError("Pending refunds cannot become payments.")
+            assignments = ", ".join(f"{key} = ?" for key in values)
+            params = [*values.values()]
+            if new_kind != row["kind"]:
+                assignments += ", status = ?"
+                params.append("pending" if new_kind == "refund" else "recorded")
+            params.append(record_id)
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                f"UPDATE payments SET {assignments} WHERE id = ?", params
+            )
         else:
             _plan_for_update(connection, actor, record_id)
             values = {
@@ -511,6 +550,19 @@ def delete_record(token: str, kind: str, record_id: int):
                 raise ValueError("Member not found.")
             if connection.execute("SELECT 1 FROM payments WHERE member_id = ?", (record_id,)).fetchone():
                 raise ValueError("A member with payment history cannot be deleted.")
+        else:
+            payment = connection.execute(
+                "SELECT recorded_by, kind, status FROM payments WHERE id = ?", (record_id,)
+            ).fetchone()
+            if not payment:
+                raise ValueError("Payment not found.")
+            if (
+                payment["recorded_by"] != actor["id"]
+                or payment["kind"] != "refund"
+                or payment["status"] != "pending"
+            ):
+                _log(connection, actor["id"], "DENY", _record_id(kind, record_id), "FAIL")
+                raise PermissionDenied("Only your pending refunds can be deleted.")
         connection.execute("BEGIN IMMEDIATE")
         cursor = connection.execute(f"DELETE FROM {kind} WHERE id = ?", (record_id,))
         if cursor.rowcount == 0:
