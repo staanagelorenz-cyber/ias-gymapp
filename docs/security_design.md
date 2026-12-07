@@ -104,7 +104,7 @@ Two permissions are left unassigned to any role on purpose:
 
 ## Authentication and sensitive data
 
-Passwords are hashed with bcrypt and enforced by validation rules requiring at least 12 characters, no more than 72 UTF-8 bytes (bcrypt's input limit), and rejection of passwords on the common-password blocklist. Login failures return generic error messages and get logged, and 5 failed attempts lock that account for 15 minutes. Spraying one guess per known account remains possible; the local Flet app has no trustworthy client IP for source-based throttling.
+Passwords are hashed with bcrypt and enforced by validation rules requiring at least 12 characters, no more than 72 UTF-8 bytes (bcrypt's input limit), and rejection of passwords on the common-password blocklist. Login failures return generic backend errors and get logged, and 5 failed attempts lock that account for 15 minutes. The lock deadline stays fixed during the cooldown, and a failed attempt after expiry starts a new count. The sign-in screen shows attempts made in the current window and a 15-minute local pause after five failures for the same entered username, including unknown usernames. This gives feedback without revealing whether an account exists; attempts made in earlier windows are not visible there. Spraying one guess per known account remains possible; the local Flet app has no trustworthy client IP for source-based throttling.
 
 Text input limits are enforced in the service layer: names and plan titles 120 characters, contact numbers 32, membership types 40, health notes 2,000, and plan details 4,000. The browser-free desktop UI treats script markup as ordinary text.
 
