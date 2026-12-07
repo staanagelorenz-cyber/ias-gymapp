@@ -12,6 +12,7 @@ from cryptography.fernet import Fernet
 from app import audit, db, services
 from app.errors import AuthError, PermissionDenied
 from data.seed_demo import seed_demo
+from tests.demo_passwords import DEMO_PASSWORDS
 
 
 @pytest.fixture
@@ -20,7 +21,7 @@ def connection(tmp_path, monkeypatch):
     monkeypatch.setenv("AUDIT_KEY", "test-audit-key-that-is-not-committed")
     monkeypatch.setenv("FERNET_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("GYMAPP_DB_PATH", str(tmp_path / "gymapp.db"))
-    seed_demo()
+    seed_demo(passwords=DEMO_PASSWORDS)
     connection = db.connect()
     try:
         yield connection
@@ -150,6 +151,27 @@ def test_audit_checkpoint_detects_tail_and_full_log_deletion(connection):
     assert audit.verify_chain(connection) == (False, 1)
 
 
+def test_audit_checkpoint_deletion_fails_closed(connection):
+    audit.log_event(connection, 1, "TEST", "first", "OK")
+    connection.execute("DELETE FROM audit_checkpoint")
+    assert audit.verify_chain(connection)[0] is False
+    with pytest.raises(RuntimeError, match="Audit chain integrity"):
+        audit.log_event(connection, 1, "TEST", "second", "OK")
+
+
+def test_failed_audit_write_rolls_back_business_change(connection):
+    token = services.login("desk.ben", "FrontDeskPassword!2026")
+    original = connection.execute(
+        "SELECT membership_type FROM members WHERE id = 1"
+    ).fetchone()[0]
+    connection.execute("DELETE FROM audit_checkpoint")
+    with pytest.raises(RuntimeError, match="Audit chain integrity"):
+        services.update_record(token, "members", 1, {"membership_type": "Annual"})
+    assert connection.execute(
+        "SELECT membership_type FROM members WHERE id = 1"
+    ).fetchone()[0] == original
+
+
 def test_cross_account_failures_do_not_block_valid_logins(connection):
     password = "AdminPassword!2026"
     services.login("admin.ana", password)
@@ -186,18 +208,27 @@ def test_record_services_reject_wrong_input_types(connection):
         )
     with pytest.raises(ValueError, match="Record fields must be an object"):
         services.update_record(token, "members", 1, "not a mapping")
+    with pytest.raises(ValueError, match="Payment member and amount"):
+        services.create_record(
+            token, "payments", {"member_id": 1, "amount": "NaN", "kind": "payment"}
+        )
+    with pytest.raises(ValueError, match="Payment member and amount"):
+        services.create_record(
+            token, "payments", {"member_id": 1, "amount": "1e1000000", "kind": "payment"}
+        )
 
 
-def test_long_text_and_script_markup_are_stored_without_crashing(connection):
+def test_long_text_is_rejected_and_script_markup_is_stored_without_crashing(connection):
     token = services.login("desk.ben", "FrontDeskPassword!2026")
     long_name = "N" * 100_000
     script_text = "<script>alert('x')</script>"
 
-    services.create_record(
-        token,
-        "members",
-        {"full_name": long_name, "membership_type": "Monthly"},
-    )
+    with pytest.raises(ValueError, match="full_name must be at most 120 characters"):
+        services.create_record(
+            token,
+            "members",
+            {"full_name": long_name, "membership_type": "Monthly"},
+        )
     services.create_record(
         token,
         "members",
@@ -206,7 +237,11 @@ def test_long_text_and_script_markup_are_stored_without_crashing(connection):
 
     assert connection.execute(
         "SELECT full_name FROM members WHERE full_name = ?", (long_name,)
-    ).fetchone()["full_name"] == long_name
+    ).fetchone() is None
     assert connection.execute(
         "SELECT full_name FROM members WHERE full_name = ?", (script_text,)
     ).fetchone()["full_name"] == script_text
+
+    for username, password in (("N" * 100_000, "bad"), ("desk.ben", "P" * 100_000)):
+        with pytest.raises(AuthError, match="^Invalid username or password\\.$"):
+            services.login(username, password)

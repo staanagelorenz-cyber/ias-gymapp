@@ -77,11 +77,12 @@ def records_view(ctx: Ctx, kind: str) -> ft.Control:
     def actions(record: dict) -> ft.Control:
         """The buttons on one row, only those the user may use."""
         buttons = []
-        if allowed["update"]:
+        editable = kind != "payments" or record.get("editable", False)
+        if allowed["update"] and editable:
             buttons.append(
                 ft.IconButton(ft.Icons.EDIT, tooltip="Edit", on_click=lambda e: editor(record))
             )
-        if allowed["delete"]:
+        if allowed["delete"] and editable:
             buttons.append(
                 ft.IconButton(
                     ft.Icons.DELETE_OUTLINE, tooltip="Delete", on_click=lambda e: delete(record)
@@ -96,6 +97,8 @@ def records_view(ctx: Ctx, kind: str) -> ft.Control:
         inputs = {}
         for key, label in spec["columns"]:
             if key in spec.get("read_only", set()):
+                continue
+            if kind == "payments" and record is not None and key != "amount":
                 continue
             current = (record or {}).get(key)
             if key in spec.get("choices", {}):

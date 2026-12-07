@@ -311,3 +311,94 @@ echoing the submitted password.
 when users can enter multibyte Unicode characters. The full test suite now passes 46 tests.
 
 **Next:** Re-run the security scans and update the G1 gate-check evidence with the new test name.
+
+## Week 18, Entry 13 (written by: Gelorenz)
+
+**Date:** November 28–29
+
+**Built:**
+- Implemented RBAC permissions and a `require` check.
+- Added rules for accessing plans and processing refunds.
+- Expanded the tests to cover different roles, permissions, and access scenarios.
+
+**Problem:**
+- The initial test cases were not enough to cover all possible permission scenarios.
+- Some situations where users should be denied access were not properly tested.
+- We needed to make sure the system wouldn't accidentally allow actions that users weren't authorized to perform.
+
+**Fix:**
+- Fixed the permission checks by checking authorization first and separating reading permissions from editing permissions.
+- Limited Members to accessing their own plans.
+- Added more test scenarios to check both allowed and denied actions.
+
+**Security decision:**
+- We decided that the system should deny actions unless the user has the required permission. This helps prevent users from gaining access just because a particular restriction was missed.
+
+**Learned:**
+- I learned that working code doesn't always mean secure code. A feature can work normally but still have weaknesses in situations you didn't initially consider. Testing what the system should reject is just as important as testing what it should allow.
+
+**Next:**
+- After expanding and checking the RBAC tests, the next step was to run security scans and check for other possible vulnerabilities.
+
+## Week 18, Entry 14 (written by: Gelorenz)
+
+**Date:** November 30
+
+**Built:**
+- Ran Bandit to scan the Python code for possible security issues.
+- Ran pip-audit to check project dependencies for known vulnerabilities.
+- Reviewed the first penetration test report and its findings.
+- Upgraded `cryptography` and `pytest` to address identified dependency vulnerabilities.
+
+**Problem:**
+- Bandit reported 7 findings, including 6 B608 findings that were reviewed and identified as false positives.
+- pip-audit found vulnerabilities in `cryptography` and `pytest` that needed attention.
+- I also accidentally committed Copilot changes because I forgot to add the necessary rules before executing the command.
+
+**Fix:**
+- Reviewed the scan results instead of assuming every warning was an actual security problem.
+- Upgraded `cryptography` and `pytest` to address the reported dependency issues.
+- Reviewed the committed checkpoint code.
+
+**Security decision:**
+- We decided not to ignore dependency vulnerabilities because outdated or vulnerable packages can affect the security of the entire application. I also chose to declare the accidental Copilot contribution openly so the team's use of AI remained transparent.
+
+**Learned:**
+- I learned that security tools are useful, but their findings still need to be understood and verified. Not every warning means there's an actual vulnerability. I also learned that being transparent about mistakes and AI contributions is important when working with a team.
+
+**Next:**
+- After reviewing the scans and fixing the dependency issues, the next step was to finalize the security documents and make sure they matched the actual application.
+
+## Week 18, Entry 15 (written by: Gelorenz)
+
+**Date:** December 1–6
+
+**Built:**
+- Extended the test matrix to 80 scenarios, with 126 tests passing.
+- Started the threat model and other security documents.
+- Updated the password policy with a 72-byte limit and common-password checking (done by Renz).
+- Rewrote the threat model, security design, gate check, policy, and README after finding incorrect information in the drafts.
+- Updated OWASP references to the 2021 list.
+- Added policy decisions covering 7-day deletion, privacy notices, NPC's 72-hour notification period, and key holders.
+- Wrote the contribution and AI statement, including the Copilot declaration.
+- Checked that the application runs using a fresh database.
+
+**Problem:**
+- Some of the initial security documents contained incorrect or outdated information.
+- The project needed clearer security policies that matched the actual implementation.
+- We also needed to make sure the application could run properly from a clean database.
+
+**Fix:**
+- Reviewed and rewrote the documents based on what the application actually does.
+- Updated the security references and password requirements.
+- Declared the Copilot contribution and documented the team's contributions and use of AI tools.
+- Tested the application using a fresh database to check its setup and functionality.
+
+**Security decision:**
+- We decided that our documentation and security policies must reflect the actual implementation instead of simply assuming that a security feature already exists. This helps avoid claiming that the application has protections that it doesn't actually have.
+
+**Learned:**
+- I learned that documentation needs to match what the system actually does. Even if the code works, incorrect documentation can cause confusion and lead to wrong security decisions. Security isn't just about writing code; it also involves clear policies, proper testing, protecting user information, and making sure the application works from a fresh setup.
+
+**Next:**
+- The remaining work is to finish the development log, commit and push the changes, complete Renz's AI declaration, prepare the PR, and record the project demo.

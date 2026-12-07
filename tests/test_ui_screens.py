@@ -74,7 +74,7 @@ def signed_in(username):
 @pytest.mark.parametrize(
     "username, sections",
     [
-        ("admin.ana", ["Members", "Payments", "Training plans", "Users"]),
+        ("admin.ana", ["Members", "Payments", "Users"]),
         ("desk.ben", ["Members", "Payments"]),
         ("coach.cris", ["Members", "Training plans"]),
         ("member.dana", ["Payments", "Training plans"]),
@@ -135,7 +135,7 @@ def test_a_rejected_new_user_keeps_the_dialog_and_what_was_typed():
     """A short password is refused by the service; the admin fixes it without retyping."""
     svc, page = signed_in("admin.ana")
     rail = page.controls[0].controls[0]
-    rail.on_change(type("E", (), {"control": type("C", (), {"selected_index": 3})()})())  # Users
+    rail.on_change(type("E", (), {"control": type("C", (), {"selected_index": 2})()})())  # Users
     users = page.controls[0].controls[2].content
     button(users, "New user").on_click(None)
     dialog = page.dialogs[-1]

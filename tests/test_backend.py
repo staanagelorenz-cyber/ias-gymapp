@@ -10,7 +10,8 @@ from cryptography.fernet import Fernet
 from app import db, rbac, services
 from app.auth import hash_password, validate_password
 from app.errors import AuthError, PermissionDenied
-from data.seed_demo import DEMO_USERS, seed_demo
+from data.seed_demo import seed_demo
+from tests.demo_passwords import DEMO_PASSWORDS
 
 
 @pytest.fixture
@@ -19,8 +20,8 @@ def demo(tmp_path, monkeypatch):
     monkeypatch.setenv("AUDIT_KEY", "test-audit-key-that-is-not-committed")
     monkeypatch.setenv("FERNET_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("GYMAPP_DB_PATH", str(tmp_path / "gymapp.db"))
-    seed_demo()
-    return {username: password for username, password, _ in DEMO_USERS}
+    seed_demo(passwords=DEMO_PASSWORDS)
+    return DEMO_PASSWORDS
 
 
 def test_login_lockout_and_generic_failures(demo):
@@ -41,6 +42,13 @@ def test_password_policy_blocks_common_passwords_and_bcrypt_overflow():
     with pytest.raises(ValueError, match="72 UTF-8 bytes"):
         validate_password("a" * 73)
     assert hash_password("a" * 72)
+
+
+def test_demo_seed_requires_a_supplied_password(tmp_path, monkeypatch):
+    monkeypatch.delenv("GYMAPP_DEMO_PASSWORD", raising=False)
+    with pytest.raises(ValueError, match="GYMAPP_DEMO_PASSWORD"):
+        seed_demo(path=tmp_path / "unseeded.db")
+    assert not (tmp_path / "unseeded.db").exists()
 
 
 def test_jwt_and_deactivation_invalidate_session(demo):
@@ -126,12 +134,49 @@ def test_refund_workflow_separation_of_duties(demo):
     assert next(row for row in rows if row["id"] == payment_id)["status"] == "pending"
     admin = services.login("admin.ana", demo["admin.ana"])
     services.approve_refund(admin, payment_id)
-    rows = services.list_records(admin, "payments") if services.can(admin, "payment:read") else []
-    assert rows == []  # Administrator has no payment:read grant in the checked-in schema.
+    rows = services.list_records(admin, "payments")
+    assert next(row for row in rows if row["id"] == payment_id)["status"] == "approved"
     with pytest.raises(ValueError, match="last Administrator"):
         services.set_user_active(admin, 1, False, demo["admin.ana"])
     with pytest.raises(ValueError, match="own roles"):
         services.set_user_role(admin, 1, "Auditor", True, demo["admin.ana"])
+
+
+def test_front_desk_can_update_and_delete_own_pending_refund(demo):
+    desk = services.login("desk.ben", demo["desk.ben"])
+    payment_id = services.create_record(
+        desk, "payments", {"member_id": 1, "amount": "250", "kind": "refund"}
+    )
+    services.update_record(desk, "payments", payment_id, {"amount": "275"})
+    payment = next(
+        row for row in services.list_records(desk, "payments") if row["id"] == payment_id
+    )
+    assert payment["amount"] == "275.00"
+    assert payment["editable"] is True
+    services.delete_record(desk, "payments", payment_id)
+    assert all(row["id"] != payment_id for row in services.list_records(desk, "payments"))
+
+
+def test_payment_changes_reject_settled_and_other_users_refunds(demo):
+    desk = services.login("desk.ben", demo["desk.ben"])
+    admin = services.login("admin.ana", demo["admin.ana"])
+    refund_id = services.create_record(
+        desk, "payments", {"member_id": 1, "amount": "250", "kind": "refund"}
+    )
+    other = services.create_user(admin, "desk.other", "OtherDeskPassword!2026", "Front Desk")
+    other_token = services.login("desk.other", "OtherDeskPassword!2026")
+    with pytest.raises(PermissionDenied):
+        services.update_record(other_token, "payments", refund_id, {"amount": "1"})
+    with pytest.raises(PermissionDenied):
+        services.delete_record(other_token, "payments", refund_id)
+    with pytest.raises(ValueError, match="cannot become payments"):
+        services.update_record(desk, "payments", refund_id, {"kind": "payment"})
+    services.approve_refund(admin, refund_id)
+    with pytest.raises(PermissionDenied):
+        services.update_record(desk, "payments", refund_id, {"amount": "1"})
+    with pytest.raises(PermissionDenied):
+        services.delete_record(desk, "payments", refund_id)
+    assert other > 0
 
 
 def test_audit_tampering_and_missing_entry_detection(demo):
@@ -154,6 +199,7 @@ def test_audit_tampering_and_missing_entry_detection(demo):
 
 
 def test_sqlite_rows_foreign_keys_and_online_backup(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUDIT_KEY", "test-audit-key-that-is-not-committed")
     source = tmp_path / "source.db"
     backup = tmp_path / "backup.db"
     monkeypatch.setenv("GYMAPP_DB_PATH", str(source))

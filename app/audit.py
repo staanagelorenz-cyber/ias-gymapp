@@ -70,7 +70,8 @@ def log_event(
     if outcome not in {"OK", "FAIL"}:
         raise ValueError("Audit outcome must be OK or FAIL.")
 
-    connection.execute("BEGIN IMMEDIATE")
+    if not connection.in_transaction:
+        connection.execute("BEGIN IMMEDIATE")
     try:
         intact, first_bad_id = verify_chain(connection)
         if not intact:
@@ -124,10 +125,7 @@ def verify_chain(connection) -> tuple[bool, int | None]:
         "FROM audit_checkpoint WHERE id = 1"
     ).fetchone()
     if checkpoint is None:
-        last_entry_id = rows[-1]["id"] if rows else 0
-        last_entry_hash = rows[-1]["entry_hash"] if rows else GENESIS
-        _write_checkpoint(connection, last_entry_id, last_entry_hash)
-        return True, None
+        return False, rows[-1]["id"] if rows else 1
 
     checkpoint_payload = _checkpoint_payload(
         checkpoint["last_entry_id"], checkpoint["last_entry_hash"]
