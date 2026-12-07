@@ -78,6 +78,35 @@ To preview the interface with in-memory fake services instead of the real backen
 py -m tests.preview
 ```
 
+## Run locally (macOS Terminal)
+
+Open Terminal in the repository root. Check that `python3` is Python 3.14, the version tested for this project. If your Python 3.14 command is `python3.14`, use that name in the virtual-environment command:
+
+```sh
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+In the same Terminal window, generate three independent secrets and set the database path. The commands assign the secrets without printing them:
+
+```sh
+export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export AUDIT_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export FERNET_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+export GYMAPP_DB_PATH="data/gymapp.db"
+```
+
+Seed fictional demo data, then start the desktop app. Enter a shared demo-account password when prompted:
+
+```sh
+python -m data.seed_demo
+python -m app.main
+```
+
+For a UI preview using fake services, run `python -m tests.preview` instead of starting the real app. Keep the same three secret values for later runs with this database; generating new keys will prevent decryption and audit verification. The `.env.example` file is only a template and is not loaded automatically.
+
 ## Demo accounts
 
 These accounts are created by `data/seed_demo.py` for local testing only. The seed command asks for their shared password; no usable demo password is stored in application source.
@@ -98,6 +127,8 @@ Run the test suite (the full run takes several minutes):
 ```powershell
 py -m pytest -q
 ```
+
+On macOS, with the virtual environment active, run `python -m pytest -q`.
 
 Run the security scans (install them first with `py -m pip install bandit pip-audit`):
 
