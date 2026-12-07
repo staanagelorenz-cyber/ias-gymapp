@@ -99,6 +99,38 @@ def test_a_failed_login_shows_the_services_generic_message():
     assert form.controls[3].value == ""
 
 
+def test_login_pause_is_visible_without_revealing_account_existence(monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr("app.ui.login.time.monotonic", lambda: clock[0])
+    svc = FakeServices()
+    view = login_view(svc, lambda token: None)
+    form = view.content
+    username, password = form.controls[2:4]
+    message, status = form.controls[4:6]
+    submit = form.controls[-1].on_click
+
+    for name, rejected_password in (("desk.ben", ""), ("does-not-exist", "wrong")):
+        username.value = name
+        for _ in range(5):
+            password.value = rejected_password
+            submit(None)
+        assert message.value == "Invalid username or password."
+        assert status.value == "Sign-in temporarily locked in this window. Try again in about 15 minutes."
+
+    attempts_before = len(svc._audit)
+    username.value = "desk.ben"
+    password.value = ""
+    submit(None)
+    assert len(svc._audit) == attempts_before
+    assert message.value == "Sign-in is temporarily locked. Try again later."
+
+    clock[0] += 15 * 60 + 1
+    password.value = ""
+    submit(None)
+    assert len(svc._audit) == attempts_before + 1
+    assert "1 failed attempt" in status.value
+
+
 def test_refusals_and_unexpected_errors_show_only_short_messages():
     """Denied calls and internal errors never show details."""
     svc, page = FakeServices(), FakePage()

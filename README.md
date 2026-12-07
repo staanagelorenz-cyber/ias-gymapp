@@ -16,7 +16,7 @@ AWXCEND Gym Access is a desktop app for running a gym: it manages members, payme
 
 - Five roles with their own menus: Administrator, Front Desk, Coach, Member and Auditor.
 - Default-deny permission checks in the service layer, backed by role and permission tables.
-- bcrypt password hashing, account lockout, and short-lived HS256 session tokens.
+- bcrypt password hashing, account lockout, visible sign-in cooldown feedback, and short-lived HS256 session tokens.
 - Member contact numbers and health notes encrypted with Fernet and masked from roles that do not need them.
 - Refunds that must be approved by a different person from the one who recorded them.
 - An HMAC-chained audit log with a signed checkpoint that detects edits and deletions.
@@ -173,6 +173,7 @@ The security and authorization reports and supporting evidence are in:
 
 - No TLS. It is a local desktop app and must not be exposed to a network without a security review.
 - Known accounts have per-account lockout. Password spraying across many usernames remains possible (PT02).
+- The sign-in screen counts failures in the current window; earlier attempts on the account may already have triggered a lock.
 - The audit checkpoint is stored in the same database as the log, so a stolen `AUDIT_KEY` or an older full copy of the database would bypass tamper detection (PT09).
 - The SQLite file is not encrypted at rest. Only contact numbers and health notes are.
 - Logout revocations are kept in memory and are lost when the app restarts.
