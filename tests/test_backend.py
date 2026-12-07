@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from cryptography.fernet import Fernet
 
-from app import db, rbac, services
+from app import auth, db, rbac, services
 from app.auth import hash_password, validate_password
 from app.errors import AuthError, PermissionDenied
 from data.seed_demo import seed_demo
@@ -34,6 +35,38 @@ def test_login_lockout_and_generic_failures(demo):
         services.login("brute.test", "BruteForcePassword!2026")
     with pytest.raises(AuthError, match="^Invalid username or password\\.$"):
         services.login("does-not-exist", "wrong-password")
+
+
+def test_lockout_expires_without_repeated_attempts_extending_it(demo, monkeypatch):
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(auth, "_now", lambda: now)
+    for _ in range(5):
+        with pytest.raises(AuthError, match="^Invalid username or password\\.$"):
+            services.login("desk.ben", "wrong-password")
+
+    connection = db.connect()
+    try:
+        first = connection.execute(
+            "SELECT failed, locked_until FROM users WHERE username = 'desk.ben'"
+        ).fetchone()
+        assert first["failed"] == 5 and first["locked_until"] is not None
+
+        with pytest.raises(AuthError, match="^Invalid username or password\\.$"):
+            services.login("desk.ben", "wrong-password")
+        during_lock = connection.execute(
+            "SELECT failed, locked_until FROM users WHERE username = 'desk.ben'"
+        ).fetchone()
+        assert dict(during_lock) == dict(first)
+
+        monkeypatch.setattr(auth, "_now", lambda: now + timedelta(minutes=15, seconds=1))
+        with pytest.raises(AuthError, match="^Invalid username or password\\.$"):
+            services.login("desk.ben", "wrong-password")
+        after_lock = connection.execute(
+            "SELECT failed, locked_until FROM users WHERE username = 'desk.ben'"
+        ).fetchone()
+        assert after_lock["failed"] == 1 and after_lock["locked_until"] is None
+    finally:
+        connection.close()
 
 
 def test_password_policy_blocks_common_passwords_and_bcrypt_overflow():

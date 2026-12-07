@@ -102,15 +102,16 @@ def login(connection, username: str, password: str) -> str:
     ).fetchone()
     now = _now()
     locked_until = _parse_timestamp(row["locked_until"]) if row else None
-    valid = bool(row and row["active"] and (locked_until is None or locked_until <= now))
+    locked = bool(locked_until and locked_until > now)
+    valid = bool(row and row["active"] and not locked)
     valid = valid and verify_password(password, row["password_hash"]) if row else False
     if not valid:
-        if row and row["active"]:
-            failures = int(row["failed"] or 0) + 1
+        if row and row["active"] and not locked:
+            failures = (0 if locked_until else int(row["failed"] or 0)) + 1
             lock = now + timedelta(minutes=15) if failures >= LOCKOUT_AFTER else None
             connection.execute(
                 "UPDATE users SET failed = ?, locked_until = ? WHERE id = ?",
-                (failures, _timestamp(lock) if lock else row["locked_until"], row["id"]),
+                (failures, _timestamp(lock) if lock else None, row["id"]),
             )
         connection.commit()
         raise AuthError(GENERIC_LOGIN_ERROR)
