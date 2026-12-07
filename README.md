@@ -107,6 +107,26 @@ python -m app.main
 
 For a UI preview using fake services, run `python -m tests.preview` instead of starting the real app. Keep the same three secret values for later runs with this database; generating new keys will prevent decryption and audit verification. The `.env.example` file is only a template and is not loaded automatically.
 
+## If an existing demo database rejects sign-in
+
+The seed command keeps existing users and does not reset their passwords. An older database may also have audit entries but no signed checkpoint; the current app refuses to append login events in that state. Keep the old database for inspection. To start a fresh fictional demo, stop the app, choose a database filename that does not already exist, and run the seed and app again in the same terminal with the three secret variables set.
+
+On macOS Terminal:
+
+```sh
+export GYMAPP_DB_PATH="data/gymapp-fresh.db"
+python -m data.seed_demo
+python -m app.main
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:GYMAPP_DB_PATH = "data\gymapp-fresh.db"
+py -m data.seed_demo
+py -m app.main
+```
+
 ## Demo accounts
 
 These accounts are created by `data/seed_demo.py` for local testing only. The seed command asks for their shared password; no usable demo password is stored in application source.
