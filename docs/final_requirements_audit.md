@@ -1,6 +1,6 @@
 # CS 319 final requirements audit
 
-Reviewed on December 7, 2026 against the supplied CS 319 instruction document, the `docs-final` checkout, service code, tests, and this branch's remediation. This is a repository audit; it does not substitute for the required peer exchange or recorded demonstration.
+Reviewed on December 9, 2026 against the supplied CS 319 instruction document, the `docs-final` checkout, service code, tests, and this branch's remediation. This is a repository audit; it does not substitute for the required peer exchange or recorded demonstration.
 
 | Requirement | Status | Evidence and remaining work |
 | --- | --- | --- |
@@ -11,6 +11,6 @@ Reviewed on December 7, 2026 against the supplied CS 319 instruction document, t
 | S9: backup and restore | Implemented/tested locally | SQLite backup and restore helpers and a prior isolated restore comparison are in `app/db.py` and `docs/bia_and_recovery.md`. The daily schedule is a manual procedure, not an automated job. |
 | G8 and scans | Verified | The 5-by-18 role-permission matrix and negative tests are present. Full suite: 142 passed on December 7 in both the existing environment and a fresh environment with exact `requirements.txt` pins. The refreshed Bandit scan has seven justified medium B608 and one justified low B110 finding; pip-audit reports no known vulnerabilities in pinned requirements. |
 | Eight IAS documents and development log | Present, with pending evidence | All eight required Markdown documents are in `docs/`. Historical development-log entries should remain signed by their actual authors. The test report's peer exchange fields are unfilled; the team must insert the actual assigned peer, findings, fixes and retests. |
-| Submission and demo | Team action required | Build the prescribed `ias_<teamname>_<project_name>.zip` with no `.env`, database, cache, or virtual environment. Test a fresh unzip using its generated secret keys and prompted demo password. Upload the zip/repository link, record the uncut pair demo (about 20 minutes), publish the unlisted video, and add its link to the README. Do not claim these steps have happened until evidence exists. |
+| Submission and demo | Partially prepared; team action required | The unlisted YouTube demonstration link is now included in `README.md`. The team must still build the prescribed `ias_<teamname>_<project_name>.zip` with no `.env`, database, cache, or virtual environment; test a fresh unzip using its generated secret keys and prompted demo password; upload the ZIP/repository link; and complete the required uncut pair demo (about 20 minutes). |
 
 The pair's PT08 statement that UUIDs/IDs are encrypted is inaccurate for this SQLite schema: integer IDs and many business fields are plaintext. Only `contact_number` and `health_notes` are Fernet-encrypted; passwords are hashed. This meets the instruction's minimum field-encryption requirement, but protecting the SQLite file and host remains an operational responsibility.

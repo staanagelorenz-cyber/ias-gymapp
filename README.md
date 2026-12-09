@@ -169,6 +169,10 @@ The security and authorization reports and supporting evidence are in:
 - [Contribution and AI statement](docs/contribution_and_ai_statement.md)
 - [Final requirements audit](docs/final_requirements_audit.md)
 
+## Demo Video
+
+Unlisted YouTube demonstration video: [https://youtu.be/HePwFcNrdHE](https://youtu.be/HePwFcNrdHE)
+
 ## Known limitations
 
 - No TLS. It is a local desktop app and must not be exposed to a network without a security review.
@@ -179,7 +183,7 @@ The security and authorization reports and supporting evidence are in:
 - Logout revocations are kept in memory and are lost when the app restarts.
 - The app does not show a privacy notice or record consent.
 - Member deletion is not available in the app. Clearing a leaving member's personal details is done manually.
-- The peer penetration test evidence and recorded demo link still need to be supplied by the team.
+- The peer penetration test evidence still needs to be supplied by the team.
 
 See [`docs/threat_model_and_risks.md`](docs/threat_model_and_risks.md) for the full risk register.
 
